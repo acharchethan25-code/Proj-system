@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart POS Pro</title>
+    
+    <script>
+        const originalWarn = console.warn;
+        console.warn = function(message) {
+            if (typeof message === 'string' && message.includes('cdn.tailwindcss.com')) return;
+            originalWarn.apply(console, arguments);
+        };
+    </script>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root { --theme-color: #4f46e5; }
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; overflow: hidden; } 
+        .glass-card { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.2); box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
+        
+        .bg-theme { background-color: var(--theme-color) !important; color: white !important; }
+        .text-theme { color: var(--theme-color) !important; }
+        .border-theme { border-color: var(--theme-color) !important; }
+        .ring-theme:focus { --tw-ring-color: var(--theme-color) !important; }
+        
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        .pdf-offscreen { position: absolute; left: -9999px; top: -9999px; width: 800px; z-index: -1000; }
+    </style>
+</head>
+<body class="text-slate-800">
+
+    <div id="auth-screen" class="min-h-screen flex flex-col items-center justify-center p-4 bg-slate-100 relative z-[100]">
+        <div class="glass-card p-8 rounded-3xl w-full max-w-sm shadow-xl">
+            <div class="text-center mb-6">
+                <h1 class="text-3xl font-bold text-slate-800 tracking-tight">Smart POS Pro</h1>
+                <p class="text-sm text-slate-500 mt-1" id="auth-subtitle">Login to workspace</p>
+            </div>
+            
+            <form id="form-login" onsubmit="handleLogin(event)">
+                <input type="text" id="login-user" required placeholder="Username" class="w-full p-3 mb-4 rounded-xl border border-slate-200 outline-none bg-slate-50 focus:ring-2 focus:ring-indigo-500 transition-all">
+                <input type="password" id="login-pass" required placeholder="Password" class="w-full p-3 mb-6 rounded-xl border border-slate-200 outline-none bg-slate-50 focus:ring-2 focus:ring-indigo-500 transition-all">
+                <button type="submit" class="w-full bg-slate-800 text-white font-bold py-3 rounded-xl shadow-md active:scale-95 transition-transform hover:bg-slate-700">Login</button>
+                <button type="button" onclick="toggleAuth('signup')" class="w-full mt-4 text-center text-sm text-indigo-600 font-bold bg-transparent p-2 rounded-lg active:bg-indigo-50">Create new workspace</button>
+            </form>
+            
+            <form id="form-signup" class="hidden" onsubmit="handleSignup(event)">
+                <input type="text" id="signup-biz" required placeholder="Business Name" class="w-full p-3 mb-4 rounded-xl border border-slate-200 outline-none bg-slate-50 focus:ring-2 focus:ring-indigo-500 transition-all">
+                <input type="text" id="signup-user" required placeholder="Create Username" class="w-full p-3 mb-4 rounded-xl border border-slate-200 outline-none bg-slate-50 focus:ring-2 focus:ring-indigo-500 transition-all">
+                <input type="password" id="signup-pass" required placeholder="Create Password" class="w-full p-3 mb-6 rounded-xl border border-slate-200 outline-none bg-slate-50 focus:ring-2 focus:ring-indigo-500 transition-all">
+                <button type="submit" class="w-full bg-slate-800 text-white font-bold py-3 rounded-xl shadow-md active:scale-95 transition-transform hover:bg-slate-700">Register</button>
+                <button type="button" onclick="toggleAuth('login')" class="w-full mt-4 text-center text-sm text-slate-500 font-bold bg-transparent p-2 rounded-lg active:bg-slate-100">Back to Login</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="main-app" class="hidden h-screen w-full flex-col md:flex-row bg-slate-50">
+        
+        <aside class="hidden md:flex flex-col w-64 bg-slate-900 text-slate-300 shadow-2xl z-40 transition-colors duration-300">
+            <div class="p-6 bg-theme shadow-md">
+                <h1 id="desktop-biz-name" class="text-xl font-bold text-white tracking-tight truncate">Business</h1>
+                <p id="desktop-username" class="text-xs text-white/80 mt-1 uppercase tracking-wider">User</p>
+            </div>
+            
+            <div class="flex-1 overflow-y-auto py-6 px-4 space-y-2">
+                <button onclick="switchTab('dashboard')" id="tab-desktop-dashboard" class="w-full flex items-center p-3 rounded-xl text-sm font-bold transition-all hover:bg-slate-800 text-slate-400">
+                    <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6z"></path></svg> Stock Dashboard
+                </button>
+                <button onclick="switchTab('input')" id="tab-desktop-input" class="w-full flex items-center p-3 rounded-xl text-sm font-bold transition-all hover:bg-slate-800 text-slate-400">
+                    <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4M12 20V4"></path></svg> Receive Goods
+                </button>
+                <button onclick="switchTab('output')" id="tab-desktop-output" class="w-full flex items-center p-3 rounded-xl text-sm font-bold transition-all hover:bg-slate-800 text-slate-400">
+                    <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg> Generate Invoice
+                </button>
+                <button onclick="switchTab('service')" id="tab-desktop-service" class="w-full flex items-center p-3 rounded-xl text-sm font-bold transition-all hover:bg-slate-800 text-slate-400">
+                    <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path></svg> Service & Repairs
+                </button>
+                <button onclick="switchTab('history')" id="tab-desktop-history" class="w-full flex items-center p-3 rounded-xl text-sm font-bold transition-all hover:bg-slate-800 text-slate-400">
+                    <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg> Ledger & History
+                </button>
+            </div>
+            
+            <div class="p-4 border-t border-slate-800 space-y-2">
+                <button onclick="switchTab('settings')" class="w-full flex items-center p-3 rounded-xl text-sm font-bold transition-all hover:bg-slate-800 text-slate-400">
+                    <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path></svg> Settings
+                </button>
+                <button onclick="handleLogout()" class="w-full flex items-center p-3 rounded-xl text-sm font-bold transition-all hover:bg-rose-500 hover:text-white text-rose-400">
+                    <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg> Secure Logout
+                </button>
+            </div>
+        </aside>
+
+        <div class="flex-1 flex flex-col h-screen overflow-hidden">
+            
+            <nav class="md:hidden bg-theme p-4 shadow-md sticky top-0 z-50 flex justify-between items-center transition-colors duration-300">
+                <div class="truncate pr-2">
+                    <h1 id="mobile-biz-name" class="text-lg font-bold tracking-tight text-white truncate">Business</h1>
+                    <p class="text-xs text-white opacity-80 truncate" id="mobile-username">User</p>
+                </div>
+                <div class="flex gap-2 flex-shrink-0">
+                    <button onclick="switchTab('settings')" class="p-2 bg-white/20 text-white rounded-lg active:scale-95 transition-transform"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path></svg></button>
+                    <button onclick="handleLogout()" class="p-2 bg-rose-500 text-white rounded-lg text-sm font-bold active:scale-95 transition-transform">Exit</button>
+                </div>
+            </nav>
+
+            <main class="flex-1 overflow-y-auto p-4 md:p-8 relative">
+                <div class="max-w-5xl mx-auto">
+
+                    <div id="dashboard" class="hidden">
+                        <div id="low-stock-alert" class="bg-rose-50 border border-rose-200 text-rose-700 p-3 md:p-4 rounded-xl mb-4 md:mb-6 text-sm font-bold items-center hidden">
+                            <svg class="w-5 h-5 mr-2 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                            Action Required: Restock Items Below 5 Units
+                        </div>
+                        <h2 class="text-2xl md:text-3xl font-bold mb-4 md:mb-6 text-slate-800">Current Stock Inventory</h2>
+                        <div class="glass-card rounded-2xl overflow-hidden border border-slate-200 shadow-sm">
+                            <table class="w-full text-left border-collapse text-sm md:text-base">
+                                <thead class="bg-slate-100 text-slate-600 uppercase text-xs md:text-sm tracking-wider">
+                                    <tr><th class="p-4">Item Details</th><th class="p-4 text-center">Available Stock</th><th class="p-4 text-right">Unit Price</th></tr>
+                                </thead>
+                                <tbody id="stock-table-body" class="divide-y divide-slate-100"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div id="input" class="hidden">
+                        <h2 class="text-2xl md:text-3xl font-bold mb-4 md:mb-6 text-slate-800">Receive New Goods</h2>
+                        <div class="glass-card p-6 md:p-8 rounded-2xl border border-slate-200 shadow-sm max-w-2xl mx-auto">
+                            <form id="purchase-form" onsubmit="addPurchase(event)">
+                                <div class="md:grid md:grid-cols-2 md:gap-4">
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Dealer / Supplier</label>
+                                        <input type="text" id="p-dealer" required placeholder="Dealer Name" class="w-full p-3 mb-4 rounded-xl border border-slate-200 outline-none ring-theme text-sm">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Product Name</label>
+                                        <input type="text" id="p-item" required placeholder="Item Name" class="w-full p-3 mb-4 rounded-xl border border-slate-200 outline-none ring-theme text-sm">
+                                    </div>
+                                </div>
+                                <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Quantity & Units</label>
+                                <div class="grid grid-cols-2 gap-3 mb-4">
+                                    <input type="number" id="p-qty" required min="0.001" step="any" placeholder="Quantity" class="w-full p-3 rounded-xl border border-slate-200 outline-none ring-theme text-sm">
+                                    <select id="p-unit" class="w-full p-3 rounded-xl border border-slate-200 outline-none bg-white text-sm ring-theme">
+                                        <option value="pcs">Pieces (pcs)</option>
+                                        <option value="kg">Kilogram (kg)</option>
+                                        <option value="g">Gram (g)</option>
+                                        <option value="L">Litre (L)</option>
+                                        <option value="ml">Millilitre (ml)</option>
+                                        <option value="pk">Pack (pk)</option>
+                                        <option value="m">Meter (m)</option>
+                                    </select>
+                                </div>
+                                <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Retail Settings</label>
+                                <input type="number" id="p-price" required min="1" placeholder="Per Unit Sell Price (Rs)" class="w-full p-3 mb-6 rounded-xl border border-slate-200 outline-none ring-theme text-sm">
+                                <div class="grid grid-cols-2 gap-4 mb-6 pt-6 border-t border-slate-100">
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Total Bill Amount</label>
+                                        <input type="number" id="p-total-bill" required min="0" placeholder="Total Bill" class="w-full p-3 rounded-xl border border-slate-200 outline-none ring-theme text-sm bg-slate-50">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Amount Paid Today</label>
+                                        <input type="number" id="p-amount-paid" required min="0" placeholder="Amount Paid" class="w-full p-3 rounded-xl border border-slate-200 outline-none ring-theme text-sm">
+                                    </div>
+                                </div>
+                                <button type="submit" class="w-full bg-theme text-white font-bold py-3 md:py-4 md:text-lg rounded-xl shadow-md active:scale-95 transition-transform hover:opacity-90">Add to Inventory</button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <div id="output" class="hidden">
+                        <h2 class="text-2xl md:text-3xl font-bold mb-4 md:mb-6 text-slate-800">Generate New Invoice</h2>
+                        <div class="md:grid md:grid-cols-12 md:gap-8 items-start">
+                            <div class="md:col-span-7 glass-card p-5 md:p-6 rounded-2xl mb-6 md:mb-0 border border-slate-200 shadow-sm">
+                                
+                                <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Customer Details</label>
+                                <input type="text" id="s-customer" required placeholder="Customer Name" class="w-full p-3 mb-4 rounded-xl border border-slate-200 outline-none ring-theme text-sm">
+                                
+                                <div class="flex gap-2 mb-4 bg-slate-100 p-1 rounded-xl">
+                                    <button type="button" onclick="toggleDelivery('pickup')" id="btn-pickup" class="flex-1 py-2 text-sm font-bold bg-white shadow-sm rounded-lg text-theme transition-all">Store Pickup</button>
+                                    <button type="button" onclick="toggleDelivery('delivery')" id="btn-delivery" class="flex-1 py-2 text-sm font-bold text-slate-500 rounded-lg transition-all hover:bg-slate-200">Delivery</button>
+                                </div>
+                                
+                                <div id="delivery-details" class="hidden mb-4">
+                                    <input type="text" id="s-phone" placeholder="Customer Phone" class="w-full p-3 mb-2 rounded-xl border border-slate-200 outline-none text-sm">
+                                    <textarea id="s-address" placeholder="Delivery Address" class="w-full p-3 rounded-xl border border-slate-200 outline-none text-sm h-20 resize-none"></textarea>
+                                </div>
+                                
+                                <div class="p-4 md:p-5 bg-slate-50 rounded-xl border border-slate-100 mt-6 relative">
+                                    <h3 class="font-bold text-slate-700 text-sm uppercase mb-3">Search & Add Items</h3>
+                                    
+                                    <div class="relative mb-3">
+                                        <input type="text" id="s-item-search" placeholder="Search product by name..." class="w-full p-3 rounded-lg border border-slate-200 outline-none text-sm ring-theme bg-white" onkeyup="filterProducts()" onfocus="filterProducts()" autocomplete="off">
+                                        <div id="s-item-dropdown" class="hidden absolute z-50 w-full mt-1 bg-white border border-slate-200 rounded-lg shadow-xl max-h-48 overflow-y-auto"></div>
+                                    </div>
+                                    
+                                    <input type="hidden" id="s-item">
+
+                                    <div class="grid grid-cols-3 gap-2 mb-4">
+                                        <input type="number" id="s-qty" min="0.001" step="any" placeholder="Qty" class="w-full p-3
